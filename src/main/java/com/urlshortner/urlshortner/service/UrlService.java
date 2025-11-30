@@ -2,6 +2,8 @@ package com.urlshortner.urlshortner.service;
 
 import com.urlshortner.urlshortner.dto.UrlRequest;
 import com.urlshortner.urlshortner.dto.UrlResponse;
+import com.urlshortner.urlshortner.exception.CustomException;
+import com.urlshortner.urlshortner.exception.ErrorCode;
 import com.urlshortner.urlshortner.model.UrlMapping;
 import com.urlshortner.urlshortner.repository.UrlMappingRepository;
 import com.urlshortner.urlshortner.service.strategy.IdGeneratorStrategy;
@@ -19,9 +21,17 @@ public class UrlService {
     private final IdGeneratorStrategy idGeneratorStrategy;
 
     @Value("${app.base-url}")
-    private String baseUrl;
+    public String baseUrl;
 
     public UrlResponse createShortUrl(UrlRequest request){
+
+        if (request.getLongUrl() == null || request.getLongUrl().isBlank()) {
+            throw new CustomException(
+                    ErrorCode.INVALID_URL,
+                    "Long URL must not be empty"
+            );
+        }
+
         String shortId;
 
         do {
@@ -49,7 +59,10 @@ public class UrlService {
     public String getLongUrlAndIncrement(String shortId){
 
         UrlMapping mapping = urlMappingRepository.findByShortId(shortId)
-                .orElseThrow(() -> new RuntimeException("URL not found"));
+                .orElseThrow(() -> new CustomException(
+                        ErrorCode.URL_NOT_FOUND,
+                        "Short URL '" + shortId + "' does not exist"
+                ));
 
         mapping.setClicks(mapping.getClicks() + 1);
         urlMappingRepository.save(mapping);
@@ -58,8 +71,12 @@ public class UrlService {
     }
 
     public UrlResponse getStats(String shortId){
+
         UrlMapping mapping = urlMappingRepository.findByShortId(shortId)
-                .orElseThrow(()->new RuntimeException("Url not found!!"));
+                .orElseThrow(() -> new CustomException(
+                        ErrorCode.URL_NOT_FOUND,
+                        "Short URL '" + shortId + "' does not exist"
+                ));
 
         return UrlResponse.builder()
                 .longUrl(mapping.getLongUrl())
